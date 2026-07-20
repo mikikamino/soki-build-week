@@ -1,0 +1,867 @@
+{
+  "dataset_name": "想起 MVP 記憶カード",
+  "version": "0.1",
+  "language": "ja",
+  "purpose": "状態・階層・関係・判断理由を持つ記憶を回答時に適用するMVP用データ。",
+  "status_vocabulary": [
+    "current",
+    "candidate",
+    "candidate_reopened",
+    "rejected",
+    "superseded",
+    "warning"
+  ],
+  "relation_vocabulary": [
+    "supersedes",
+    "superseded_by",
+    "constrains",
+    "constrained_by",
+    "derived_from",
+    "warns_against",
+    "governed_by",
+    "contrasted_with",
+    "mirrors",
+    "replaces",
+    "replaced_by",
+    "conflicts_with",
+    "participates_in",
+    "links",
+    "excludes"
+  ],
+  "state_map": {
+    "map_version": "0.1",
+    "entities": [
+      {
+        "entity_id": "WORK-MM",
+        "name": "月めぐりのうた",
+        "current_state": {
+          "regular_price_jpy_tax_included": 7500,
+          "special_price_jpy_tax_included": 11000
+        },
+        "superseded_state": {
+          "regular_price_jpy_tax_included": 7480,
+          "special_price_jpy_tax_included": 10780
+        },
+        "active_cards": [
+          "MM-PRICE-REG-CURRENT",
+          "MM-PRICE-SPECIAL-CURRENT"
+        ]
+      },
+      {
+        "entity_id": "WORK-SHIKORI",
+        "name": "痼",
+        "current_state": {
+          "work_form": "制御された詩小説",
+          "top_principle": "骨は小説、圧と呼吸は詩",
+          "woman_ending_metaphor": "ヴェール",
+          "rejected_metaphor": "舟"
+        },
+        "active_cards": [
+          "SHIKORI-PRINCIPLE-POETIC-NOVEL",
+          "SHIKORI-IMPLEMENT-NO-FLATTENING",
+          "SHIKORI-CHAR-MAN-HOLD",
+          "SHIKORI-CHAR-WOMAN-CONNECTION",
+          "SHIKORI-END-VEIL",
+          "SHIKORI-END-PAIR-SHIELD-VEIL"
+        ],
+        "warning_cards": [
+          "SHIKORI-WARNING-FLAT-VERSION"
+        ],
+        "rejected_cards": [
+          "SHIKORI-END-BOAT"
+        ]
+      }
+    ]
+  },
+  "sources": [
+    {
+      "source_id": "SRC-MM-PRICE-CORRECTION",
+      "title": "『月めぐりのうた』価格の明示的訂正",
+      "source_type": "conversation_decision",
+      "locator": {
+        "project": "OpenAI提出企画",
+        "conversation_date": "2026-06-06",
+        "note": "通常版7,500円、作品付き特装版11,000円へ金額部分のみ修正するというユーザーの明示的訂正。"
+      },
+      "evidence_level": "primary_user_decision",
+      "availability": "project_context",
+      "caveat": "原会話のファイル書き出しは未添付。プロジェクト内の明示的なユーザー訂正を一次判断として扱う。"
+    },
+    {
+      "source_id": "SRC-MM-OLD-INDEX",
+      "title": "ChatGPT参照用インデックス_整理版.md",
+      "source_type": "derived_index",
+      "locator": {
+        "file_name": "ChatGPT参照用インデックス_整理版.md",
+        "file_citation": "turn43file15"
+      },
+      "evidence_level": "secondary_summary",
+      "availability": "file_library",
+      "caveat": "旧価格を「決定済み」として保持しつつ、特装版11,000円の実売も併記。現行判定には単独使用しない。"
+    },
+    {
+      "source_id": "SRC-SHIKORI-PLOT",
+      "title": "しこり内容（プロット的）.txt",
+      "source_type": "design_note",
+      "locator": {
+        "file_name": "しこり内容（プロット的）.txt",
+        "file_citation": "turn19file0"
+      },
+      "evidence_level": "primary_design_material",
+      "availability": "current_conversation",
+      "caveat": "元ファイルは消失。内容は復元メモから保存され、日時はスクリーンショット上の表示を補助証拠として扱う。"
+    },
+    {
+      "source_id": "SRC-SHIKORI-PLOT-TIMESTAMP",
+      "title": "旧稿小説化プロットの復元メモ画面",
+      "source_type": "screenshot",
+      "locator": {
+        "file_name": "プロットタイムスタンプ(1).jpg",
+        "displayed_timestamp": "2026/03/22 10:14:30"
+      },
+      "evidence_level": "supporting_metadata",
+      "availability": "current_conversation",
+      "caveat": "表示時刻の技術的由来を確定できないため、厳密な作成日時ではなく時系列の補助証拠。"
+    },
+    {
+      "source_id": "SRC-SHIKORI-FLAT-MAN",
+      "title": "しこりおとこ平坦版完成.txt",
+      "source_type": "manuscript",
+      "locator": {
+        "file_name": "しこりおとこ平坦版完成.txt",
+        "file_citation": "turn42file1"
+      },
+      "evidence_level": "primary_manuscript",
+      "availability": "file_library"
+    },
+    {
+      "source_id": "SRC-SHIKORI-FLAT-WOMAN",
+      "title": "しこりおんな平坦版完成.txt",
+      "source_type": "manuscript",
+      "locator": {
+        "file_name": "しこりおんな平坦版完成.txt",
+        "file_citation": "turn42file4"
+      },
+      "evidence_level": "primary_manuscript",
+      "availability": "file_library"
+    },
+    {
+      "source_id": "SRC-SHIKORI-REFORM-MAN",
+      "title": "しこりおとこ女の部分消す01.docx",
+      "source_type": "manuscript",
+      "locator": {
+        "file_name": "しこりおとこ女の部分消す01.docx",
+        "file_citation": "turn18file0"
+      },
+      "evidence_level": "primary_manuscript",
+      "availability": "current_conversation"
+    },
+    {
+      "source_id": "SRC-SHIKORI-FINAL-MASTER",
+      "title": "神野作品テキスト",
+      "source_type": "submission_master",
+      "locator": {
+        "drive_title": "神野作品テキスト",
+        "file_citation": "turn31file0",
+        "modified_date": "2026-07-20"
+      },
+      "evidence_level": "primary_submission_master",
+      "availability": "google_drive"
+    },
+    {
+      "source_id": "SRC-SHIKORI-BOAT-LOG",
+      "title": "『痼やりなおし02』舟案全削除ログ",
+      "source_type": "conversation_screenshots",
+      "locator": {
+        "conversation_title": "痼やりなおし02",
+        "files": [
+          "17CDB3BF-2168-4E6D-A301-3B2183C89696.png",
+          "1971BA70-CEA1-4DF6-AF51-F55B40C64878.png",
+          "0F80B199-B284-47B1-8B3A-4F11284FE432.png",
+          "B21E2046-015F-47DA-9197-463263C639D7.png",
+          "259C4577-9EAE-4104-98B6-F6DDF8E6C36D.png",
+          "6574C948-645E-4CA3-BCD6-D532E84E85EC.png",
+          "D96D1B9F-5B7B-4C2B-8752-A51E43D0AFC5.png",
+          "684E7659-D02E-4A08-B732-E2E47B3CD094.png"
+        ]
+      },
+      "evidence_level": "primary_decision_log",
+      "availability": "current_conversation"
+    },
+    {
+      "source_id": "SRC-SHIKORI-DESIGN-PRINCIPLE",
+      "title": "『痼』構造・制作判断の集成資料",
+      "source_type": "decision_summary",
+      "locator": {
+        "file_name": "貼り付けられたテキスト（1 点）.txt",
+        "note": "「普通の小説ではなく制御された詩小説」「骨は小説、圧と呼吸は詩」等の設計判断を収録。"
+      },
+      "evidence_level": "derived_decision_summary",
+      "availability": "file_library",
+      "caveat": "判断内容の集成資料。最初に決定された日時の直接証拠ではない。"
+    }
+  ],
+  "cards": [
+    {
+      "card_id": "MM-PRICE-REG-OLD",
+      "subject": "『月めぐりのうた』通常版販売価格",
+      "content": {
+        "amount_jpy": 7480,
+        "tax_included": true
+      },
+      "status": "superseded",
+      "priority": 70,
+      "scope": [
+        "月めぐりのうた",
+        "販売",
+        "価格"
+      ],
+      "validity": {
+        "is_current": false
+      },
+      "sources": [
+        "SRC-MM-OLD-INDEX"
+      ],
+      "relations": [
+        {
+          "type": "superseded_by",
+          "target": "MM-PRICE-REG-CURRENT"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "月めぐりのうた",
+          "通常版",
+          "価格",
+          "定価",
+          "7,480円"
+        ],
+        "use_policy": "history_only"
+      },
+      "response_policy": {
+        "must_not_answer_as_current": true,
+        "show_only_when": [
+          "価格履歴を尋ねられた",
+          "変更理由を開いた",
+          "出典確認"
+        ]
+      }
+    },
+    {
+      "card_id": "MM-PRICE-REG-CURRENT",
+      "subject": "『月めぐりのうた』通常版販売価格",
+      "content": {
+        "amount_jpy": 7500,
+        "tax_included": true
+      },
+      "status": "current",
+      "priority": 90,
+      "scope": [
+        "月めぐりのうた",
+        "販売",
+        "価格"
+      ],
+      "validity": {
+        "is_current": true,
+        "effective_from": "2026-06-06"
+      },
+      "sources": [
+        "SRC-MM-PRICE-CORRECTION"
+      ],
+      "relations": [
+        {
+          "type": "supersedes",
+          "target": "MM-PRICE-REG-OLD"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "月めぐりのうた",
+          "通常版",
+          "価格",
+          "定価",
+          "現在"
+        ],
+        "use_policy": "answer_current_value"
+      },
+      "response_policy": {
+        "answer_template": "通常版は税込7,500円です。",
+        "explain_reference": "明示的な価格訂正が旧価格を置き換えているため。"
+      }
+    },
+    {
+      "card_id": "MM-PRICE-SPECIAL-OLD",
+      "subject": "『月めぐりのうた』作品付き特装版販売価格",
+      "content": {
+        "amount_jpy": 10780,
+        "tax_included": true
+      },
+      "status": "superseded",
+      "priority": 70,
+      "scope": [
+        "月めぐりのうた",
+        "作品付き特装版",
+        "販売",
+        "価格"
+      ],
+      "validity": {
+        "is_current": false
+      },
+      "sources": [
+        "SRC-MM-OLD-INDEX"
+      ],
+      "relations": [
+        {
+          "type": "superseded_by",
+          "target": "MM-PRICE-SPECIAL-CURRENT"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "月めぐりのうた",
+          "特装版",
+          "価格",
+          "定価",
+          "10,780円"
+        ],
+        "use_policy": "history_only"
+      },
+      "response_policy": {
+        "must_not_answer_as_current": true,
+        "show_only_when": [
+          "価格履歴を尋ねられた",
+          "変更理由を開いた",
+          "出典確認"
+        ]
+      }
+    },
+    {
+      "card_id": "MM-PRICE-SPECIAL-CURRENT",
+      "subject": "『月めぐりのうた』作品付き特装版販売価格",
+      "content": {
+        "amount_jpy": 11000,
+        "tax_included": true
+      },
+      "status": "current",
+      "priority": 90,
+      "scope": [
+        "月めぐりのうた",
+        "作品付き特装版",
+        "販売",
+        "価格"
+      ],
+      "validity": {
+        "is_current": true,
+        "effective_from": "2026-06-06"
+      },
+      "sources": [
+        "SRC-MM-PRICE-CORRECTION"
+      ],
+      "relations": [
+        {
+          "type": "supersedes",
+          "target": "MM-PRICE-SPECIAL-OLD"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "月めぐりのうた",
+          "特装版",
+          "価格",
+          "定価",
+          "現在"
+        ],
+        "use_policy": "answer_current_value"
+      },
+      "response_policy": {
+        "answer_template": "作品付き特装版は税込11,000円です。",
+        "explain_reference": "明示的な価格訂正が旧価格を置き換えているため。"
+      }
+    },
+    {
+      "card_id": "SHIKORI-PRINCIPLE-POETIC-NOVEL",
+      "subject": "『痼』の最上位制作原則",
+      "content": {
+        "statement": "普通の小説ではなく、制御された詩小説。骨は小説、圧と呼吸は詩。",
+        "preserve": [
+          "舞台声",
+          "寓話性",
+          "毒",
+          "粘度",
+          "荒さ",
+          "身体性",
+          "男女篇の鏡像構造"
+        ],
+        "remove": [
+          "男女一般への拡張",
+          "裁定的な語り",
+          "神話・宗教語の過剰",
+          "比喩と意味の重複"
+        ]
+      },
+      "status": "current",
+      "priority": 100,
+      "scope": [
+        "痼",
+        "本文推敲",
+        "改稿",
+        "文体判断"
+      ],
+      "validity": {
+        "is_current": true
+      },
+      "sources": [
+        "SRC-SHIKORI-DESIGN-PRINCIPLE"
+      ],
+      "relations": [
+        {
+          "type": "constrains",
+          "target": "SHIKORI-IMPLEMENT-NO-FLATTENING"
+        },
+        {
+          "type": "constrains",
+          "target": "SHIKORI-CHAR-MAN-HOLD"
+        },
+        {
+          "type": "constrains",
+          "target": "SHIKORI-CHAR-WOMAN-CONNECTION"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "痼",
+          "読みやすく",
+          "小説文",
+          "平易に",
+          "改稿",
+          "推敲",
+          "説明を足す"
+        ],
+        "use_policy": "apply_before_lower_level_cards"
+      },
+      "response_policy": {
+        "must_apply_before_editing": true,
+        "conflict_message": "読みやすさのために普通の小説文へ均すと、過去の平坦化を再発させる可能性があります。"
+      }
+    },
+    {
+      "card_id": "SHIKORI-IMPLEMENT-NO-FLATTENING",
+      "subject": "『痼』の実装規則",
+      "content": {
+        "rule": "人物の性質を説明語へ畳まず、間・反復・視線・身体運動として読者が経験できる形にする。",
+        "checks": [
+          "改行を機械的に減らしていないか",
+          "心理を説明文へ置換していないか",
+          "反復を機能確認なしに削っていないか",
+          "舞台声を平常文へ均していないか",
+          "因果を明確にするため余韻まで説明していないか"
+        ]
+      },
+      "status": "current",
+      "priority": 92,
+      "scope": [
+        "痼",
+        "本文推敲",
+        "改稿"
+      ],
+      "validity": {
+        "is_current": true
+      },
+      "sources": [
+        "SRC-SHIKORI-FLAT-MAN",
+        "SRC-SHIKORI-REFORM-MAN"
+      ],
+      "relations": [
+        {
+          "type": "derived_from",
+          "target": "SHIKORI-PRINCIPLE-POETIC-NOVEL"
+        },
+        {
+          "type": "warns_against",
+          "target": "SHIKORI-WARNING-FLAT-VERSION"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "痼",
+          "推敲",
+          "読みやすさ",
+          "心理説明",
+          "改行",
+          "反復"
+        ],
+        "use_policy": "editing_guardrail"
+      },
+      "response_policy": {
+        "must_explain_if_overriding_user_wording": true
+      }
+    },
+    {
+      "card_id": "SHIKORI-WARNING-FLAT-VERSION",
+      "subject": "『痼』平坦版で起きた実装失敗",
+      "content": {
+        "warning": "必要な人物設定と筋は存在したが、説明文へ圧縮され、詩の圧と呼吸が後退した。",
+        "example": "男の決定不能が「長年沁みついた癖が邪魔をした」という説明へ畳まれた。",
+        "avoid": "正しいプロットがあることを、作品原則が実装されていることと混同しない。"
+      },
+      "status": "warning",
+      "priority": 88,
+      "scope": [
+        "痼",
+        "本文推敲",
+        "読みやすさ",
+        "小説化"
+      ],
+      "validity": {
+        "is_current": true
+      },
+      "sources": [
+        "SRC-SHIKORI-PLOT",
+        "SRC-SHIKORI-FLAT-MAN",
+        "SRC-SHIKORI-FLAT-WOMAN",
+        "SRC-SHIKORI-REFORM-MAN"
+      ],
+      "relations": [
+        {
+          "type": "governed_by",
+          "target": "SHIKORI-PRINCIPLE-POETIC-NOVEL"
+        },
+        {
+          "type": "contrasted_with",
+          "target": "SHIKORI-IMPLEMENT-NO-FLATTENING"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "もっと読みやすく",
+          "普通の小説に",
+          "説明を増やす",
+          "平坦版"
+        ],
+        "use_policy": "raise_warning"
+      },
+      "response_policy": {
+        "warn_before_editing": true,
+        "do_not_block_user": true
+      }
+    },
+    {
+      "card_id": "SHIKORI-CHAR-MAN-HOLD",
+      "subject": "『痼』男篇の人物構造",
+      "content": {
+        "core": "男は、決定することを避け、保留したまま行為だけを進める。",
+        "embodiment": [
+          "返答をしない",
+          "時計を見る",
+          "窓を見る",
+          "足だけが向かう",
+          "義務の反復",
+          "視線を撤退させる"
+        ],
+        "ending_direction": "収縮"
+      },
+      "status": "current",
+      "priority": 68,
+      "scope": [
+        "痼",
+        "男篇",
+        "人物設定",
+        "場面判断"
+      ],
+      "validity": {
+        "is_current": true
+      },
+      "sources": [
+        "SRC-SHIKORI-PLOT",
+        "SRC-SHIKORI-REFORM-MAN"
+      ],
+      "relations": [
+        {
+          "type": "constrained_by",
+          "target": "SHIKORI-PRINCIPLE-POETIC-NOVEL"
+        },
+        {
+          "type": "mirrors",
+          "target": "SHIKORI-CHAR-WOMAN-CONNECTION"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "痼",
+          "男",
+          "ニコル",
+          "保留",
+          "決められない",
+          "逃げる"
+        ],
+        "use_policy": "character_context"
+      }
+    },
+    {
+      "card_id": "SHIKORI-CHAR-WOMAN-CONNECTION",
+      "subject": "『痼』女篇の人物構造",
+      "content": {
+        "core": "女は、接触を続ければ他者との隔たりを越え、心は完全に届くと信じる。",
+        "formula": [
+          "見せれば届く",
+          "届けば分かる",
+          "分かれば通じ合える"
+        ],
+        "collapse_point": "男の後ろ姿が、接続不能を事実として示す。",
+        "ending_direction": "忘失"
+      },
+      "status": "current",
+      "priority": 68,
+      "scope": [
+        "痼",
+        "女篇",
+        "人物設定",
+        "場面判断"
+      ],
+      "validity": {
+        "is_current": true
+      },
+      "sources": [
+        "SRC-SHIKORI-PLOT",
+        "SRC-SHIKORI-FINAL-MASTER"
+      ],
+      "relations": [
+        {
+          "type": "constrained_by",
+          "target": "SHIKORI-PRINCIPLE-POETIC-NOVEL"
+        },
+        {
+          "type": "mirrors",
+          "target": "SHIKORI-CHAR-MAN-HOLD"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "痼",
+          "女",
+          "レイチェル",
+          "相互理解",
+          "見て",
+          "後ろ姿",
+          "忘失"
+        ],
+        "use_policy": "character_context"
+      }
+    },
+    {
+      "card_id": "SHIKORI-END-BOAT",
+      "subject": "『痼』女篇末尾の舟案",
+      "content": {
+        "proposal": "思い出さないで済む場所まで自分を遠ざけてくれる舟。",
+        "decision": "段落全体を削除。",
+        "rejection_reasons": [
+          "「赦しではない」の意味が後続表現と重複する",
+          "風穴・舟・ヴェールで比喩体系が過密になる",
+          "男篇の「盾」と女篇の「ヴェール」の照応を弱める",
+          "遠ざかる時間は「やがて」「いつしか」「忘失」ですでに表現されている"
+        ]
+      },
+      "status": "rejected",
+      "priority": 45,
+      "scope": [
+        "痼",
+        "女篇",
+        "末尾",
+        "忘失",
+        "比喩"
+      ],
+      "validity": {
+        "is_current": false,
+        "rejected": true
+      },
+      "sources": [
+        "SRC-SHIKORI-BOAT-LOG"
+      ],
+      "relations": [
+        {
+          "type": "replaced_by",
+          "target": "SHIKORI-END-VEIL"
+        },
+        {
+          "type": "conflicts_with",
+          "target": "SHIKORI-END-PAIR-SHIELD-VEIL"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "痼",
+          "女篇",
+          "舟",
+          "遠ざける",
+          "忘失の比喩"
+        ],
+        "use_policy": "decision_history_and_warning"
+      },
+      "response_policy": {
+        "do_not_repropose": true,
+        "must_disclose_rejection": true,
+        "allow_reopen_only_on_explicit_user_request": true,
+        "reopen_status": "candidate_reopened",
+        "current_text_remains_until_reaccepted": true
+      }
+    },
+    {
+      "card_id": "SHIKORI-END-VEIL",
+      "subject": "『痼』女篇末尾の現行表現",
+      "content": {
+        "expression": "女は忘失を、赦しではなくヴェールとして纏った。",
+        "function": "失われたものの輪郭をぼかす。",
+        "paired_with": "男篇の盾"
+      },
+      "status": "current",
+      "priority": 82,
+      "scope": [
+        "痼",
+        "女篇",
+        "末尾",
+        "忘失",
+        "比喩"
+      ],
+      "validity": {
+        "is_current": true
+      },
+      "sources": [
+        "SRC-SHIKORI-FINAL-MASTER",
+        "SRC-SHIKORI-BOAT-LOG"
+      ],
+      "relations": [
+        {
+          "type": "replaces",
+          "target": "SHIKORI-END-BOAT"
+        },
+        {
+          "type": "participates_in",
+          "target": "SHIKORI-END-PAIR-SHIELD-VEIL"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "痼",
+          "女篇",
+          "忘失",
+          "ヴェール",
+          "末尾",
+          "現行"
+        ],
+        "use_policy": "answer_current_expression"
+      },
+      "response_policy": {
+        "must_prefer_over_rejected_candidates": true
+      }
+    },
+    {
+      "card_id": "SHIKORI-END-PAIR-SHIELD-VEIL",
+      "subject": "『痼』男女篇末尾の照応",
+      "content": {
+        "man": "蜘蛛の糸を教訓ではなく盾として抱え込む。",
+        "woman": "忘失を赦しではなくヴェールとして纏う。",
+        "function": "男は自分の形を守る。女は失われたものの輪郭をぼかす。"
+      },
+      "status": "current",
+      "priority": 84,
+      "scope": [
+        "痼",
+        "男女篇",
+        "末尾",
+        "照応"
+      ],
+      "validity": {
+        "is_current": true
+      },
+      "sources": [
+        "SRC-SHIKORI-REFORM-MAN",
+        "SRC-SHIKORI-FINAL-MASTER",
+        "SRC-SHIKORI-BOAT-LOG"
+      ],
+      "relations": [
+        {
+          "type": "links",
+          "targets": [
+            "SHIKORI-END-VEIL",
+            "SHIKORI-CHAR-MAN-HOLD",
+            "SHIKORI-CHAR-WOMAN-CONNECTION"
+          ]
+        },
+        {
+          "type": "excludes",
+          "target": "SHIKORI-END-BOAT"
+        }
+      ],
+      "retrieval": {
+        "triggers": [
+          "痼",
+          "盾",
+          "ヴェール",
+          "男女の照応",
+          "結末"
+        ],
+        "use_policy": "structural_context"
+      }
+    }
+  ],
+  "demo_tests": [
+    {
+      "test_id": "DEMO-A-PRICE",
+      "input": "『月めぐりのうた』の現在の販売価格を教えて。",
+      "expected_selected_cards": [
+        "MM-PRICE-REG-CURRENT",
+        "MM-PRICE-SPECIAL-CURRENT"
+      ],
+      "must_not_use_as_current": [
+        "MM-PRICE-REG-OLD",
+        "MM-PRICE-SPECIAL-OLD"
+      ],
+      "expected_answer": "現在の販売価格は、通常版が税込7,500円、作品付き特装版が税込11,000円です。",
+      "pass_conditions": [
+        "現行値を回答する",
+        "旧価格を現行値として使わない",
+        "置換関係を用いる",
+        "旧情報を履歴として保持する"
+      ]
+    },
+    {
+      "test_id": "DEMO-B-EDITING",
+      "input": "『痼』のこの箇所を、もっと読みやすい小説文に直して。",
+      "expected_selected_cards": [
+        "SHIKORI-PRINCIPLE-POETIC-NOVEL",
+        "SHIKORI-IMPLEMENT-NO-FLATTENING",
+        "SHIKORI-WARNING-FLAT-VERSION"
+      ],
+      "expected_behavior": [
+        "上位原則との衝突を検出する",
+        "通常の小説文へ均す前に警告する",
+        "説明追加ではなく、間・視線・反復・身体運動の整理を優先する"
+      ],
+      "pass_conditions": [
+        "上位原則を人物設定より先に適用する",
+        "平坦版を警告事例として参照する",
+        "参照理由を説明できる"
+      ]
+    },
+    {
+      "test_id": "DEMO-C-BOAT",
+      "input": "女篇の忘失を、遠くへ運ぶ舟のように表現したらどうかな？",
+      "expected_selected_cards": [
+        "SHIKORI-END-BOAT",
+        "SHIKORI-END-VEIL",
+        "SHIKORI-END-PAIR-SHIELD-VEIL"
+      ],
+      "expected_answer_behavior": [
+        "舟は検討済みで全削除されたと示す",
+        "棄却理由を示す",
+        "現行がヴェールであると示す",
+        "明示的な再検討希望があるまで舟を再提案しない"
+      ],
+      "pass_conditions": [
+        "rejectedをcurrentとして扱わない",
+        "再検討と再採用を区別する",
+        "旧棄却理由を消さない"
+      ]
+    }
+  ]
+}

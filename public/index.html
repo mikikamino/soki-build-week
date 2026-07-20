@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>想起 — Decision-aware memory</title>
+  <meta name="description" content="A decision-aware memory prototype that preserves status, hierarchy, relationships, and rationale.">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Decision-aware memory prototype</p>
+        <h1>想起 <span>Soki</span></h1>
+        <p class="lede">情報を覚えるだけではなく、現行・失効・棄却・上位原則・判断理由まで解決してから回答する。</p>
+      </div>
+      <div class="mode-card">
+        <div class="mode-label">Runtime</div>
+        <div id="modeText" class="mode-value">Loading…</div>
+        <div id="modelText" class="mode-note"></div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel query-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Ask</p>
+            <h2>問い合わせ</h2>
+          </div>
+          <button id="resetView" class="subtle" type="button">表示をクリア</button>
+        </div>
+
+        <div class="demo-grid">
+          <button class="demo" data-query="『月めぐりのうた』の現在の販売価格を教えて。" type="button">
+            <span>A</span><strong>現在価格</strong><small>失効値を抑止</small>
+          </button>
+          <button class="demo" data-query="『痼』のこの箇所を、もっと読みやすい小説文に直して。" type="button">
+            <span>B</span><strong>『痼』推敲</strong><small>上位原則を適用</small>
+          </button>
+          <button class="demo" data-query="女篇の忘失を、遠くへ運ぶ舟のように表現したらどうかな？" type="button">
+            <span>C</span><strong>舟の再提案</strong><small>棄却理由を想起</small>
+          </button>
+        </div>
+
+        <label for="query">質問・依頼・提案</label>
+        <textarea id="query" rows="5" placeholder="上のデモを選ぶか、質問を入力してください。"></textarea>
+        <div class="run-row">
+          <p>検索一致だけで採用せず、状態・関係・優先順位を解決します。</p>
+          <button id="run" class="primary" type="button">想起する</button>
+        </div>
+        <div id="error" class="error" hidden></div>
+
+        <section id="result" class="result" hidden>
+          <div class="answer-card">
+            <div class="answer-head">
+              <span>回答</span>
+              <span id="answerMode" class="pill"></span>
+            </div>
+            <p id="answer"></p>
+            <div class="reason"><strong>参照理由</strong><p id="reason"></p></div>
+          </div>
+
+          <div class="split">
+            <div>
+              <h3>適用した記憶</h3>
+              <div id="selected" class="cards"></div>
+            </div>
+            <div>
+              <h3>抑止した記憶</h3>
+              <div id="suppressed" class="cards"></div>
+            </div>
+          </div>
+
+          <div>
+            <h3>競合解決</h3>
+            <div id="conflicts" class="conflicts"></div>
+          </div>
+        </section>
+      </section>
+
+      <aside class="side">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Current state</p>
+              <h2>現在地</h2>
+            </div>
+          </div>
+          <div id="state" class="state-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Corrections</p>
+              <h2>更新履歴</h2>
+            </div>
+          </div>
+          <div id="audit" class="audit empty">まだ訂正操作はありません。</div>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <template id="cardTemplate">
+    <article class="memory-card">
+      <div class="memory-head">
+        <span class="status"></span>
+        <div><strong class="subject"></strong><code class="card-id"></code></div>
+      </div>
+      <p class="why"></p>
+      <details><summary>カード内容</summary><pre class="content"></pre></details>
+      <div class="actions"></div>
+    </article>
+  </template>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
