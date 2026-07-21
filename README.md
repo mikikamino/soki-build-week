@@ -1,11 +1,12 @@
 # Soki (想起) — Decision-aware memory
 
-Soki is a prototype memory layer for long-running human–AI work. Instead of storing memories as isolated text snippets, it resolves four things before an answer is generated:
+Soki is a prototype memory layer for long-running human–AI work. Instead of storing memories as isolated text snippets, it resolves five things before an answer is generated:
 
 1. **State** — current, candidate, reopened, rejected, superseded, or warning
 2. **Hierarchy** — which higher-order principle constrains a lower-level fact or draft
 3. **Relationships** — supersedes, replaces, conflicts with, mirrors, or derives from
 4. **Rationale** — why a value or creative decision was adopted or rejected
+5. **Authority** — whether a source is an original decision log, a final master, or a derived summary
 
 The central claim is simple:
 
@@ -23,25 +24,29 @@ A request to make a literary work “more readable as conventional fiction” co
 
 ### C. Rejected candidate recovery
 
-A “boat” metaphor still exists in the source history, but it was explicitly rejected and replaced by a “veil.” Soki retrieves the rejected candidate, its rejection reasons, the current replacement, and the structural relationship—without automatically reviving the rejected text.
+A “boat” metaphor still exists in the source history, but it was explicitly rejected and replaced by a “veil.” Soki retrieves the rejected candidate, its rejection reasons, the current replacement, and the structural relationship—without automatically reviving the rejected text. `reopen` moves it only to `candidate_reopened`; a later, separately recorded `re-adopt` operation is required to change current truth.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  U[User input] --> I[Intent and scope classification]
-  I --> R[Relevant memory retrieval]
-  R --> S[State resolution]
-  S --> G[Relationship graph resolution]
-  G --> P[Priority and conflict resolution]
-  P --> D[Deterministic decision packet]
+  U[User input] --> I[Classify input]
+  I --> R[Retrieve candidates]
+  R --> V[Validate scope]
+  V --> S[Resolve state]
+  S --> G[Traverse relationships]
+  G --> P[Apply priority]
+  P --> C[Detect conflicts]
+  C --> D[Bounded decision packet]
   D --> M[GPT-5.6 language layer]
-  M --> A[Answer + reference reason]
-  A --> C[User correction]
-  C --> E[Event log / updated state]
+  M --> A[Answer + reference reasons]
+  A --> E[Append-only correction event]
+  E --> S
 ```
 
-The deterministic engine decides which cards may be used. GPT-5.6 is the language layer: it receives only the resolved cards, suppressed cards, conflicts, and a deterministic baseline. It is explicitly instructed not to override status, rejection, supersession, or priority.
+The resolver exposes those eight stages in its trace. Runtime validation runs before resolution and reports malformed card fields, duplicate IDs, missing source/state references, broken relationship targets, and invalid forward supersession cycles with path-specific errors.
+
+The deterministic engine decides which cards may be used. GPT-5.6 is a bounded language layer: it receives at most 12 selected and 12 suppressed cards plus the resolved conflicts and deterministic baseline. It may improve presentation, but it cannot override status, rejection, supersession, priority, stop conditions, or referenced-card IDs.
 
 ## Run locally
 
@@ -60,15 +65,21 @@ Open `http://localhost:3000`.
 
 Without `OPENAI_API_KEY`, all three demos work in deterministic demo mode.
 
-For live GPT-5.6 mode:
+For live GPT-5.6 mode, set the key in the server process environment. The browser never receives it.
 
 ```bash
-cp .env.example .env
-# Add OPENAI_API_KEY to your shell environment or load it securely.
-OPENAI_MODEL=gpt-5.6-terra npm start
+OPENAI_API_KEY=your_key OPENAI_MODEL=gpt-5.6-terra npm start
 ```
 
-Do not place an API key in browser code or commit it to the repository.
+PowerShell:
+
+```powershell
+$env:OPENAI_API_KEY = "your_key"
+$env:OPENAI_MODEL = "gpt-5.6-terra"
+npm start
+```
+
+Do not place an API key in browser code, `.env` files that may be committed, screenshots, or issue logs. Runtime corrections are written to `data/runtime/events.jsonl` by default; set `SOKI_EVENT_LOG` to use another local path.
 
 ## API endpoints
 
@@ -88,6 +99,18 @@ Example:
 
 Reopening changes `rejected` to `candidate_reopened`. It does **not** replace the current text.
 
+Re-adoption is deliberately separate and requires a reason:
+
+```json
+{
+  "cardId": "SHIKORI-END-BOAT",
+  "operation": "re-adopt",
+  "reason": "The reconsidered candidate has now been explicitly approved."
+}
+```
+
+The `re-adopt` event atomically records the candidate becoming current and its previous replacement becoming superseded. Every event stores complete before/after mutable-state snapshots and the affected card IDs. Events are replayed on startup; cards are not deleted to hide obsolete or rejected history.
+
 ## Tests
 
 The test suite verifies that:
@@ -95,22 +118,37 @@ The test suite verifies that:
 - old prices are retrieved but suppressed from current answers;
 - the highest-order literary principle is selected before lower-level memories;
 - the rejected boat metaphor is not treated as current;
-- reopening a rejected decision does not silently replace the current veil;
-- stale information remains in history instead of being deleted.
+- reopening a rejected decision does not silently replace the current veil, while explicit re-adoption does;
+- event append failure is atomic, valid JSONL history replays after restart, and forged or out-of-order transitions are rejected;
+- malformed cards, missing graph targets, cross-decision replacement edges, invalid forward cycles, and benign inverse cycles are distinguished;
+- equal-authority unlinked current facts stop for source confirmation;
+- the resolver stops when no current truth can be established;
+- GPT output cannot promote suppressed cards or override the deterministic answer;
+- request-size, malformed JSON, correction, and static-server behavior are enforced.
 
 ```bash
 npm test
 ```
 
+Latest verified result (2026-07-21): **58 tests passed, 0 failed** on Node.js 24.14.0. The three demos were also exercised through the running browser UI in deterministic mode, including the separate reopen and re-adopt correction flow.
+
 ## GPT-5.6 integration
 
-When `OPENAI_API_KEY` is present, `src/gpt.js` calls the OpenAI Responses API with `gpt-5.6-terra` by default and `store: false`. The model receives a bounded decision packet after deterministic state and relationship resolution. This prevents semantic similarity alone from promoting obsolete or rejected memories.
+When `OPENAI_API_KEY` is present, `src/gpt.js` calls the OpenAI Responses API with `gpt-5.6-terra` by default, `store: false`, low reasoning effort, a strict JSON schema, and a server-side timeout. Refusals, incomplete output, malformed JSON, unknown references, schema drift, and API failures fall back to the deterministic answer without exposing raw upstream errors. Without a key—or when deterministic resolution stops—the full state-resolution behavior remains available locally.
 
-## Codex collaboration
+## How Codex contributed — 2026-07-21
 
-> **Submission note:** The repository contains a prepared specification and scaffold. Before submission, the primary Codex thread must meaningfully build or refactor the core implementation, add dated commits, run tests, and produce the required `/feedback` Session ID. Do not claim Codex work that did not occur.
+This primary Codex session materially rebuilt the scaffold rather than renaming or cosmetically rearranging it:
 
-The intended primary Codex task is in [`docs/CODEX_START_PROMPT.md`](docs/CODEX_START_PROMPT.md). The README should be updated after that session with concrete examples of what Codex changed, which tests it added, and which product decisions were made with it.
+- Split the resolver into eight inspectable stages and turned the product invariants into deterministic selection, suppression, conflict, and stop rules.
+- Added aggregate runtime validation and graph checks so invalid data fails at startup with actionable paths instead of producing a plausible but unsafe answer.
+- Designed and implemented an append-only JSONL event abstraction with replay, complete before/after snapshots, duplicate-event protection, and mutation-after-append atomicity.
+- Separated `reopen` from `re-adopt`. Codex helped make the product decision that re-adoption must be a second explicit, reasoned event and must atomically supersede the prior replacement and its structural support card.
+- Tightened the model boundary: deterministic truth remains canonical; GPT-5.6 can supply only bounded presentation and reference explanation under strict parsing and safe fallback.
+- Reworked the UI around selected memories, suppressed histories, conflict evidence, per-card reference reasons, current state, and auditable correction history.
+- Expanded the suite from a small scaffold test to 58 unit and HTTP integration tests, then used the running app to verify all three product demos and the correction state machine.
+
+Codex accelerated two engineering decisions in particular. First, equal-authority current facts with no explicit relationship now stop for source confirmation rather than letting retrieval score or the model guess. Second, graph validation rejects causal forward cycles such as `supersedes`/`replaces` while allowing expected inverse or symmetric relationship loops; treating all cycles as malformed would have erased useful decision structure.
 
 ## Data and privacy
 
@@ -119,13 +157,15 @@ The demo data contains no purchaser names, addresses, phone numbers, email addre
 ## Limitations
 
 - Memory cards are manually curated.
-- Runtime corrections are currently held in memory and reset when the server restarts.
+- The local JSONL event log is single-process demo storage; it has no locking, signatures, access control, compaction, or schema migration.
+- Retrieval is intentionally small and lexical rather than an embedding/vector implementation.
 - The demo covers three decision patterns rather than arbitrary account-wide memory.
+- The live API path is covered by mocked integration tests; a real API call requires the operator's own server-side key.
 - Automated extraction from conversations and external memory systems is future work.
 
 ## Future work
 
-- persistent append-only decision event log;
+- production event-store locking, migration, signatures, and retention controls;
 - automated candidate-card extraction with user review;
 - direct source anchors back to original logs;
 - branching decision histories;

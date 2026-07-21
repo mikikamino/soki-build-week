@@ -50,10 +50,19 @@
           <p>検索一致だけで採用せず、状態・関係・優先順位を解決します。</p>
           <button id="run" class="primary" type="button">想起する</button>
         </div>
-        <div id="error" class="error" hidden></div>
+        <div id="error" class="error" role="alert" aria-live="assertive" hidden></div>
 
         <section id="result" class="result" hidden>
-          <div class="answer-card">
+          <section id="outcomeBanner" class="outcome-banner" aria-labelledby="outcomeStatus" aria-live="polite">
+            <div class="outcome-head">
+              <span class="outcome-kicker">Decision state</span>
+              <strong id="outcomeStatus"></strong>
+            </div>
+            <p id="outcomeDetail"></p>
+            <p id="confirmationPrompt" class="confirmation-prompt" hidden></p>
+          </section>
+
+          <div id="answerCard" class="answer-card">
             <div class="answer-head">
               <span>回答</span>
               <span id="answerMode" class="pill"></span>
@@ -64,7 +73,7 @@
 
           <div class="split">
             <div>
-              <h3>適用した記憶</h3>
+              <h3>参照した記憶</h3>
               <div id="selected" class="cards"></div>
             </div>
             <div>
@@ -106,14 +115,44 @@
   <template id="cardTemplate">
     <article class="memory-card">
       <div class="memory-head">
-        <span class="status"></span>
-        <div><strong class="subject"></strong><code class="card-id"></code></div>
+        <div class="memory-badges">
+          <span class="status"></span>
+          <span class="role"></span>
+        </div>
+        <div class="memory-title"><strong class="subject"></strong><code class="card-id"></code></div>
+      </div>
+      <div class="memory-meta-line">
+        <span class="disposition"></span>
+        <span class="priority"></span>
+        <span class="authority"></span>
       </div>
       <p class="why"></p>
-      <details><summary>カード内容</summary><pre class="content"></pre></details>
+      <details>
+        <summary>根拠とカード内容</summary>
+        <dl class="card-meta">
+          <div><dt>出典</dt><dd class="sources"></dd></div>
+          <div><dt>関係経路</dt><dd class="relation-path"></dd></div>
+        </dl>
+        <pre class="content"></pre>
+      </details>
       <div class="actions"></div>
     </article>
   </template>
+  <dialog id="correctionDialog" class="correction-dialog" aria-labelledby="correctionTitle" aria-describedby="correctionDescription">
+    <form id="correctionForm">
+      <p class="eyebrow">Append-only correction</p>
+      <h2 id="correctionTitle">訂正を記録する</h2>
+      <p id="correctionDescription" class="dialog-description"></p>
+      <div id="correctionPreview" class="correction-preview"></div>
+      <label for="correctionReason">判断理由</label>
+      <textarea id="correctionReason" rows="3" required placeholder="なぜこの訂正・再検討・再採用が必要かを入力してください。"></textarea>
+      <div id="correctionError" class="error" role="alert" aria-live="assertive" hidden></div>
+      <div class="dialog-actions">
+        <button id="cancelCorrection" class="subtle" type="button">キャンセル</button>
+        <button id="confirmCorrection" class="primary" type="submit">履歴に記録して実行</button>
+      </div>
+    </form>
+  </dialog>
   <script type="module" src="/app.js"></script>
 </body>
 </html>
