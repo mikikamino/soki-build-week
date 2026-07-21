@@ -1,6 +1,6 @@
 {
   "dataset_name": "想起 MVP 記憶カード",
-  "version": "0.1",
+  "version": "0.2",
   "language": "ja",
   "purpose": "状態・階層・関係・判断理由を持つ記憶を回答時に適用するMVP用データ。",
   "status_vocabulary": [
@@ -30,6 +30,7 @@
   ],
   "state_map": {
     "map_version": "0.1",
+    "authority": "derived_demo_baseline",
     "entities": [
       {
         "entity_id": "WORK-MM",
@@ -204,6 +205,9 @@
   "cards": [
     {
       "card_id": "MM-PRICE-REG-OLD",
+      "entity_id": "WORK-MM",
+      "decision_key": "moon-song.price.regular",
+      "rationale": "価格履歴を残しつつ、明示的な訂正後は現行値として使用しない。",
       "subject": "『月めぐりのうた』通常版販売価格",
       "content": {
         "amount_jpy": 7480,
@@ -249,6 +253,9 @@
     },
     {
       "card_id": "MM-PRICE-REG-CURRENT",
+      "entity_id": "WORK-MM",
+      "decision_key": "moon-song.price.regular",
+      "rationale": "ユーザーの明示的な価格訂正が旧通常版価格を置き換えた。",
       "subject": "『月めぐりのうた』通常版販売価格",
       "content": {
         "amount_jpy": 7500,
@@ -291,6 +298,9 @@
     },
     {
       "card_id": "MM-PRICE-SPECIAL-OLD",
+      "entity_id": "WORK-MM",
+      "decision_key": "moon-song.price.special",
+      "rationale": "価格履歴を残しつつ、明示的な訂正後は現行値として使用しない。",
       "subject": "『月めぐりのうた』作品付き特装版販売価格",
       "content": {
         "amount_jpy": 10780,
@@ -337,6 +347,9 @@
     },
     {
       "card_id": "MM-PRICE-SPECIAL-CURRENT",
+      "entity_id": "WORK-MM",
+      "decision_key": "moon-song.price.special",
+      "rationale": "ユーザーの明示的な価格訂正が旧特装版価格を置き換えた。",
       "subject": "『月めぐりのうた』作品付き特装版販売価格",
       "content": {
         "amount_jpy": 11000,
@@ -380,6 +393,9 @@
     },
     {
       "card_id": "SHIKORI-PRINCIPLE-POETIC-NOVEL",
+      "entity_id": "WORK-SHIKORI",
+      "decision_key": "shikori.principle.work-form",
+      "rationale": "局所的な読みやすさより先に、作品全体の圧・呼吸・舞台声を拘束する。",
       "subject": "『痼』の最上位制作原則",
       "content": {
         "statement": "普通の小説ではなく、制御された詩小説。骨は小説、圧と呼吸は詩。",
@@ -446,6 +462,9 @@
     },
     {
       "card_id": "SHIKORI-IMPLEMENT-NO-FLATTENING",
+      "entity_id": "WORK-SHIKORI",
+      "decision_key": "shikori.rule.no-flattening",
+      "rationale": "上位原則を、説明語ではなく間・反復・視線・身体運動として実装する。",
       "subject": "『痼』の実装規則",
       "content": {
         "rule": "人物の性質を説明語へ畳まず、間・反復・視線・身体運動として読者が経験できる形にする。",
@@ -498,6 +517,9 @@
     },
     {
       "card_id": "SHIKORI-WARNING-FLAT-VERSION",
+      "entity_id": "WORK-SHIKORI",
+      "decision_key": "shikori.warning.flattening",
+      "rationale": "過去の平坦化を現行判断ではなく、同じ失敗を避ける警告として保持する。",
       "subject": "『痼』平坦版で起きた実装失敗",
       "content": {
         "warning": "必要な人物設定と筋は存在したが、説明文へ圧縮され、詩の圧と呼吸が後退した。",
@@ -547,6 +569,9 @@
     },
     {
       "card_id": "SHIKORI-CHAR-MAN-HOLD",
+      "entity_id": "WORK-SHIKORI",
+      "decision_key": "shikori.character.man-hold",
+      "rationale": "男篇の局所判断を支えるが、作品の上位制作原則には従う。",
       "subject": "『痼』男篇の人物構造",
       "content": {
         "core": "男は、決定することを避け、保留したまま行為だけを進める。",
@@ -599,6 +624,9 @@
     },
     {
       "card_id": "SHIKORI-CHAR-WOMAN-CONNECTION",
+      "entity_id": "WORK-SHIKORI",
+      "decision_key": "shikori.character.woman-connection",
+      "rationale": "女篇の局所判断を支えるが、作品の上位制作原則には従う。",
       "subject": "『痼』女篇の人物構造",
       "content": {
         "core": "女は、接触を続ければ他者との隔たりを越え、心は完全に届くと信じる。",
@@ -650,6 +678,9 @@
     },
     {
       "card_id": "SHIKORI-END-BOAT",
+      "entity_id": "WORK-SHIKORI",
+      "decision_key": "shikori.ending.metaphor",
+      "rationale": "舟案は検討履歴と棄却理由を残すが、明示的な reopen と re-adopt なしには復活させない。",
       "subject": "『痼』女篇末尾の舟案",
       "content": {
         "proposal": "思い出さないで済む場所まで自分を遠ざけてくれる舟。",
@@ -707,6 +738,9 @@
     },
     {
       "card_id": "SHIKORI-END-VEIL",
+      "entity_id": "WORK-SHIKORI",
+      "decision_key": "shikori.ending.metaphor",
+      "rationale": "舟案の棄却後、男篇の盾との照応を保つ現行表現として採用された。",
       "subject": "『痼』女篇末尾の現行表現",
       "content": {
         "expression": "女は忘失を、赦しではなくヴェールとして纏った。",
@@ -756,6 +790,9 @@
     },
     {
       "card_id": "SHIKORI-END-PAIR-SHIELD-VEIL",
+      "entity_id": "WORK-SHIKORI",
+      "decision_key": "shikori.ending.pairing",
+      "rationale": "男篇の盾と女篇のヴェールを、異なる防御の形として照応させる。",
       "subject": "『痼』男女篇末尾の照応",
       "content": {
         "man": "蜘蛛の糸を教訓ではなく盾として抱え込む。",
@@ -781,11 +818,15 @@
       "relations": [
         {
           "type": "links",
-          "targets": [
-            "SHIKORI-END-VEIL",
-            "SHIKORI-CHAR-MAN-HOLD",
-            "SHIKORI-CHAR-WOMAN-CONNECTION"
-          ]
+          "target": "SHIKORI-END-VEIL"
+        },
+        {
+          "type": "links",
+          "target": "SHIKORI-CHAR-MAN-HOLD"
+        },
+        {
+          "type": "links",
+          "target": "SHIKORI-CHAR-WOMAN-CONNECTION"
         },
         {
           "type": "excludes",

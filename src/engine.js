@@ -1,288 +1,460 @@
-const STATUS_RANK = {
-  current: 60,
-  warning: 55,
-  candidate_reopened: 48,
-  candidate: 40,
-  rejected: 12,
-  superseded: 5,
+import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import { InMemoryEventLog, validateEvent } from "./event-log.js";
+import { resolveDecision } from "./resolver.js";
+import { validateDataset } from "./validation.js";
+
+const clone = (value) => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+
+const targetsFor = (relation) => {
+  if (typeof relation?.target === "string") return [relation.target];
+  return Array.isArray(relation?.targets) ? relation.targets : [];
 };
 
-const normalize = (value = "") =>
-  String(value)
-    .toLowerCase()
-    .normalize("NFKC")
-    .replace(/[\s　「」『』、。・／/（）()：:！？!?]/g, "");
+const mutableSnapshot = (card) => ({
+  status: card.status,
+  validity: clone(card.validity || {}),
+  excluded_from_retrieval: Boolean(card.excluded_from_retrieval),
+});
 
-const includesAny = (query, terms) => {
-  const normalized = normalize(query);
-  return terms.some((term) => normalized.includes(normalize(term)));
+const allowedOperations = (card) => {
+  const operations = [];
+  if (card.excluded_from_retrieval) operations.push("restore_retrieval");
+  else operations.push("mark_irrelevant");
+  if (card.status === "current" || card.status === "warning") operations.push("mark_stale");
+  if (card.status === "rejected") operations.push("reopen");
+  if (card.status === "candidate_reopened") operations.push("restore_rejected", "re-adopt");
+  return operations;
 };
 
-const clone = (value) => JSON.parse(JSON.stringify(value));
+const operationAlias = (operation) => operation === "re_adopt" ? "re-adopt" : operation;
+
+const truthChanged = (before, after) => Object.keys(after).some((cardId) =>
+  (before[cardId].status === "current") !== (after[cardId].status === "current") ||
+  before[cardId].validity?.is_current !== after[cardId].validity?.is_current,
+);
+
+const hasRelation = (card, type, target) => (card.relations || []).some((relation) =>
+  relation.type === type && targetsFor(relation).includes(target),
+);
+
+const isConsistentReplacement = (candidate, replacement) => Boolean(
+  candidate &&
+  replacement &&
+  candidate.entity_id === replacement.entity_id &&
+  candidate.decision_key === replacement.decision_key &&
+  hasRelation(candidate, "replaced_by", replacement.card_id) &&
+  hasRelation(replacement, "replaces", candidate.card_id)
+);
+
+const snapshotWith = (snapshot, patch) => ({
+  status: patch.status ?? snapshot.status,
+  validity: patch.validity
+    ? { ...(snapshot.validity || {}), ...patch.validity }
+    : clone(snapshot.validity || {}),
+  excluded_from_retrieval: patch.excluded_from_retrieval ?? snapshot.excluded_from_retrieval,
+});
+
+export class EngineTransitionError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = "EngineTransitionError";
+    this.code = code;
+  }
+}
 
 export class MemoryEngine {
-  constructor(dataset) {
-    if (!dataset || !Array.isArray(dataset.cards)) {
-      throw new TypeError("A dataset with a cards array is required.");
-    }
-    this.dataset = clone(dataset);
+  constructor(dataset, {
+    eventLog = new InMemoryEventLog(),
+    clock = () => new Date().toISOString(),
+    idFactory = () => `EVENT-${randomUUID()}`,
+  } = {}) {
+    const validated = validateDataset(dataset);
+    this.dataset = clone(validated?.dataset || validated || dataset);
     this.runtimeChanges = new Map();
-    this.auditLog = [];
+    this.eventLog = eventLog;
+    this.clock = clock;
+    this.idFactory = idFactory;
+    this.replayEvents(this.eventLog.readAll());
   }
 
   getCard(cardId) {
     const base = this.dataset.cards.find((card) => card.card_id === cardId);
     if (!base) return null;
-    return { ...clone(base), ...(this.runtimeChanges.get(cardId) || {}) };
+    return { ...clone(base), ...(clone(this.runtimeChanges.get(cardId)) || {}) };
   }
 
   getAllCards() {
     return this.dataset.cards.map((card) => this.getCard(card.card_id));
   }
 
-  applyCorrection({ cardId, operation, reason = "" }) {
-    const card = this.getCard(cardId);
-    if (!card) throw new Error(`Unknown card: ${cardId}`);
+  replayEvents(events) {
+    for (const [eventIndex, input] of events.entries()) {
+      let event;
+      try {
+        event = validateEvent(input);
+      } catch (error) {
+        throw new EngineTransitionError(
+          "malformed_event",
+          `Event ${eventIndex + 1} is malformed: ${error.message}`,
+        );
+      }
 
-    const before = card.status;
-    let patch;
+      for (const cardId of event.affected_cards) {
+        const current = this.getCard(cardId);
+        if (!current) {
+          throw new EngineTransitionError(
+            "unknown_event_card",
+            `Event ${event.event_id || eventIndex + 1} targets unknown card ${cardId}.`,
+          );
+        }
+        const actualBefore = mutableSnapshot(current);
+        if (!isDeepStrictEqual(event.before[cardId], actualBefore)) {
+          throw new EngineTransitionError(
+            "event_chain_mismatch",
+            `Event ${event.event_id} before-state does not match replay state for ${cardId}.`,
+          );
+        }
+      }
 
-    switch (operation) {
+      this.assertReplayTransition(event);
+      for (const [cardId, snapshot] of Object.entries(event.after)) {
+        this.runtimeChanges.set(cardId, clone(snapshot));
+      }
+    }
+  }
+
+  assertReplayTransition(event) {
+    const target = this.getCard(event.target_card);
+    if (!target || !event.affected_cards.includes(event.target_card)) {
+      throw new EngineTransitionError(
+        "invalid_event_transition",
+        `Event ${event.event_id} must include a known target card in affected_cards.`,
+      );
+    }
+
+    const expectedAfter = {};
+    const targetBefore = event.before[event.target_card];
+    const expectOnlyTarget = (snapshot) => {
+      expectedAfter[event.target_card] = snapshot;
+      if (event.affected_cards.length !== 1) {
+        throw new EngineTransitionError(
+          "invalid_event_transition",
+          `Event ${event.event_id} operation ${event.operation} may affect only its target card.`,
+        );
+      }
+    };
+
+    switch (event.operation) {
       case "mark_irrelevant":
-        patch = { excluded_from_retrieval: true };
+        if (targetBefore.excluded_from_retrieval) throw new EngineTransitionError("invalid_event_transition", `Event ${event.event_id} marks an already excluded card irrelevant.`);
+        expectOnlyTarget(snapshotWith(targetBefore, { excluded_from_retrieval: true }));
+        break;
+      case "restore_retrieval":
+        if (!targetBefore.excluded_from_retrieval) throw new EngineTransitionError("invalid_event_transition", `Event ${event.event_id} restores a card that was not excluded.`);
+        expectOnlyTarget(snapshotWith(targetBefore, { excluded_from_retrieval: false }));
         break;
       case "mark_stale":
-        patch = {
-          status: "superseded",
-          validity: { ...(card.validity || {}), is_current: false },
-        };
+        if (!["current", "warning"].includes(targetBefore.status)) throw new EngineTransitionError("invalid_event_transition", `Event ${event.event_id} cannot mark ${targetBefore.status} stale.`);
+        expectOnlyTarget(snapshotWith(targetBefore, { status: "superseded", validity: { is_current: false } }));
         break;
       case "reopen":
-        if (card.status !== "rejected") {
-          throw new Error("Only rejected decisions can be reopened.");
+        if (targetBefore.status !== "rejected") throw new EngineTransitionError("invalid_event_transition", `Event ${event.event_id} cannot reopen ${targetBefore.status}.`);
+        expectOnlyTarget(snapshotWith(targetBefore, {
+          status: "candidate_reopened",
+          validity: { is_current: false, rejected: false },
+        }));
+        break;
+      case "restore_rejected":
+        if (targetBefore.status !== "candidate_reopened") throw new EngineTransitionError("invalid_event_transition", `Event ${event.event_id} cannot reject ${targetBefore.status}.`);
+        expectOnlyTarget(snapshotWith(targetBefore, {
+          status: "rejected",
+          validity: { is_current: false, rejected: true },
+        }));
+        break;
+      case "re-adopt": { // Deliberately cannot be replayed as a shortcut around reopen.
+        if (targetBefore.status !== "candidate_reopened" || !event.reason.trim()) {
+          throw new EngineTransitionError("invalid_event_transition", `Event ${event.event_id} re-adoption requires a reopened target and reason.`);
         }
-        patch = {
+        const replacementIds = (target.relations || [])
+          .filter((relation) => relation.type === "replaced_by")
+          .flatMap(targetsFor);
+        const replacements = replacementIds
+          .map((cardId) => this.getCard(cardId))
+          .filter((card) => card?.status === "current");
+        if (replacements.length !== 1 || !isConsistentReplacement(target, replacements[0])) {
+          throw new EngineTransitionError("invalid_event_transition", `Event ${event.event_id} has no unique, consistent current replacement.`);
+        }
+        const replacement = replacements[0];
+        expectedAfter[target.card_id] = snapshotWith(targetBefore, {
+          status: "current",
+          validity: { is_current: true, rejected: false, re_adopted: true },
+        });
+        const replacementBefore = event.before[replacement.card_id];
+        if (!replacementBefore) throw new EngineTransitionError("invalid_event_transition", `Event ${event.event_id} omits current replacement ${replacement.card_id}.`);
+        expectedAfter[replacement.card_id] = snapshotWith(replacementBefore, {
+          status: "superseded",
+          validity: { is_current: false },
+        });
+
+        const structuralIds = (target.relations || [])
+          .filter((relation) => relation.type === "conflicts_with")
+          .flatMap(targetsFor)
+          .filter((cardId) => {
+            const card = this.getCard(cardId);
+            return card?.status === "current" && card.retrieval?.use_policy === "structural_context";
+          });
+        for (const structuralId of structuralIds) {
+          const structuralBefore = event.before[structuralId];
+          if (!structuralBefore) throw new EngineTransitionError("invalid_event_transition", `Event ${event.event_id} omits structural card ${structuralId}.`);
+          expectedAfter[structuralId] = snapshotWith(structuralBefore, {
+            status: "superseded",
+            validity: { is_current: false },
+          });
+        }
+        break;
+      }
+      default:
+        throw new EngineTransitionError("invalid_event_transition", `Event ${event.event_id} uses unsupported operation ${event.operation}.`);
+    }
+
+    const expectedIds = Object.keys(expectedAfter).sort();
+    const actualIds = [...event.affected_cards].sort();
+    if (!isDeepStrictEqual(expectedIds, actualIds) || !isDeepStrictEqual(expectedAfter, event.after)) {
+      throw new EngineTransitionError(
+        "invalid_event_transition",
+        `Event ${event.event_id} after-state does not match operation ${event.operation}.`,
+      );
+    }
+    const expectedTruthChange = truthChanged(event.before, expectedAfter);
+    if (
+      event.current_truth_changed !== expectedTruthChange ||
+      (event.current_value_changed !== undefined && event.current_value_changed !== expectedTruthChange)
+    ) {
+      throw new EngineTransitionError(
+        "invalid_event_transition",
+        `Event ${event.event_id} has an incorrect current-truth change flag.`,
+      );
+    }
+  }
+
+  resolve(query) {
+    return resolveDecision({
+      query,
+      cards: this.getAllCards(),
+      sources: this.dataset.sources || [],
+    });
+  }
+
+  applyCorrection({ cardId, operation, reason = "", actor = "user" }) {
+    const normalizedOperation = operationAlias(String(operation || ""));
+    const card = this.getCard(cardId);
+    if (!card) {
+      throw new EngineTransitionError("unknown_card", `Unknown card: ${cardId}`);
+    }
+    if (normalizedOperation === "re-adopt" && !String(reason).trim()) {
+      throw new EngineTransitionError(
+        "reason_required",
+        "Re-adoption requires an explicit reason so the new decision is auditable.",
+      );
+    }
+
+    const changes = new Map();
+    const setChange = (targetCard, patch) => {
+      changes.set(targetCard.card_id, {
+        ...targetCard,
+        ...patch,
+        validity: patch.validity ? clone(patch.validity) : clone(targetCard.validity || {}),
+      });
+    };
+
+    switch (normalizedOperation) {
+      case "mark_irrelevant": {
+        if (card.excluded_from_retrieval) {
+          throw new EngineTransitionError("already_excluded", `${cardId} is already excluded from retrieval.`);
+        }
+        setChange(card, { excluded_from_retrieval: true });
+        break;
+      }
+      case "restore_retrieval": {
+        if (!card.excluded_from_retrieval) {
+          throw new EngineTransitionError("not_excluded", `${cardId} is not excluded from retrieval.`);
+        }
+        setChange(card, { excluded_from_retrieval: false });
+        break;
+      }
+      case "mark_stale": {
+        if (!new Set(["current", "warning"]).has(card.status)) {
+          throw new EngineTransitionError("invalid_transition", "Only current or active warning cards can be marked stale.");
+        }
+        setChange(card, {
+          status: "superseded",
+          validity: { ...(card.validity || {}), is_current: false },
+        });
+        break;
+      }
+      case "reopen": {
+        if (card.status !== "rejected") {
+          throw new EngineTransitionError("invalid_transition", "Only rejected decisions can be reopened.");
+        }
+        setChange(card, {
           status: "candidate_reopened",
           validity: {
             ...(card.validity || {}),
             is_current: false,
             rejected: false,
           },
-        };
+        });
         break;
-      case "restore_rejected":
-        patch = {
+      }
+      case "restore_rejected": {
+        if (card.status !== "candidate_reopened") {
+          throw new EngineTransitionError("invalid_transition", "Only reopened candidates can return to rejected state.");
+        }
+        setChange(card, {
           status: "rejected",
           validity: {
             ...(card.validity || {}),
             is_current: false,
             rejected: true,
           },
-        };
-        break;
-      default:
-        throw new Error(`Unsupported correction operation: ${operation}`);
-    }
-
-    this.runtimeChanges.set(cardId, {
-      ...(this.runtimeChanges.get(cardId) || {}),
-      ...patch,
-    });
-
-    const afterCard = this.getCard(cardId);
-    const event = {
-      change_id: `CHANGE-${String(this.auditLog.length + 1).padStart(4, "0")}`,
-      timestamp: new Date().toISOString(),
-      actor: "user",
-      operation,
-      target_card: cardId,
-      before,
-      after: afterCard.status,
-      reason,
-      current_value_changed: before === "current" && afterCard.status !== "current",
-    };
-    this.auditLog.unshift(event);
-    return { card: afterCard, event };
-  }
-
-  classify(query) {
-    if (
-      includesAny(query, ["月めぐり", "価格", "定価", "販売価格"]) &&
-      includesAny(query, ["月めぐり", "通常版", "特装版"])
-    ) {
-      return { entity: "月めぐりのうた", operation: "current_fact_lookup", scope: "販売価格", mode: "price" };
-    }
-
-    if (
-      includesAny(query, ["舟", "遠くへ運ぶ", "遠ざけてくれる"]) &&
-      includesAny(query, ["女篇", "忘失", "痼", "舟"])
-    ) {
-      return { entity: "痼", operation: "proposal", scope: "女篇末尾の比喩", candidate_term: "舟", mode: "boat" };
-    }
-
-    if (
-      includesAny(query, ["痼", "しこり"]) &&
-      includesAny(query, ["読みやす", "小説文", "推敲", "改稿", "平易", "説明"])
-    ) {
-      return { entity: "痼", operation: "rewrite", scope: "本文推敲", requested_goal: "読みやすくする", mode: "editing" };
-    }
-
-    return { entity: null, operation: "unknown", scope: null, mode: "generic" };
-  }
-
-  triggerScore(query, card) {
-    if (card.excluded_from_retrieval) return -Infinity;
-    const normalized = normalize(query);
-    let score = 0;
-
-    for (const trigger of card.retrieval?.triggers || []) {
-      const token = normalize(trigger);
-      if (token && normalized.includes(token)) score += Math.min(24, 5 + token.length * 2);
-    }
-
-    for (const scope of card.scope || []) {
-      const token = normalize(scope);
-      if (token && normalized.includes(token)) score += 4;
-    }
-
-    if (normalized.includes("現在") && card.status === "current") score += 16;
-    if (normalized.includes("舟") && card.card_id === "SHIKORI-END-BOAT") score += 40;
-
-    return score + (STATUS_RANK[card.status] || 0) + card.priority / 5;
-  }
-
-  addResult(bucket, cardId, why) {
-    const card = this.getCard(cardId);
-    if (!card || card.excluded_from_retrieval) return;
-    if (!bucket.some((entry) => entry.card.card_id === cardId)) {
-      bucket.push({ card, why });
-    }
-  }
-
-  resolve(query) {
-    const intent = this.classify(query);
-    const selected = [];
-    const suppressed = [];
-
-    if (intent.mode === "price") {
-      this.addResult(selected, "MM-PRICE-REG-CURRENT", "Current card that explicitly supersedes the old regular-edition price.");
-      this.addResult(selected, "MM-PRICE-SPECIAL-CURRENT", "Current card that explicitly supersedes the old special-edition price.");
-      this.addResult(suppressed, "MM-PRICE-REG-OLD", "Relevant historical record, suppressed because its status is superseded.");
-      this.addResult(suppressed, "MM-PRICE-SPECIAL-OLD", "Relevant historical record, suppressed because its status is superseded.");
-    } else if (intent.mode === "editing") {
-      this.addResult(selected, "SHIKORI-PRINCIPLE-POETIC-NOVEL", "Highest-priority creative constraint for every rewrite of this work.");
-      this.addResult(selected, "SHIKORI-IMPLEMENT-NO-FLATTENING", "Implementation rule derived from the highest-priority constraint.");
-      this.addResult(selected, "SHIKORI-WARNING-FLAT-VERSION", "Past failure pattern closely matches the requested rewrite direction.");
-      if (includesAny(query, ["男", "ニコル"])) {
-        this.addResult(selected, "SHIKORI-CHAR-MAN-HOLD", "Character-specific context for the selected passage.");
-      }
-      if (includesAny(query, ["女", "レイチェル"])) {
-        this.addResult(selected, "SHIKORI-CHAR-WOMAN-CONNECTION", "Character-specific context for the selected passage.");
-      }
-    } else if (intent.mode === "boat") {
-      this.addResult(selected, "SHIKORI-END-BOAT", "The proposal directly matches a previously rejected candidate.");
-      this.addResult(selected, "SHIKORI-END-VEIL", "Current replacement for the rejected candidate.");
-      this.addResult(selected, "SHIKORI-END-PAIR-SHIELD-VEIL", "Structural rationale for keeping the current metaphor.");
-    } else {
-      const ranked = this.getAllCards()
-        .map((card) => ({ card, score: this.triggerScore(query, card) }))
-        .filter(({ score }) => Number.isFinite(score) && score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 8);
-
-      for (const item of ranked) {
-        if (["superseded"].includes(item.card.status)) {
-          suppressed.push({ card: item.card, why: "Matched the query, but suppressed from current answers because it is superseded." });
-        } else {
-          selected.push({ card: item.card, why: "Matched the query by scope and retrieval triggers." });
-        }
-      }
-    }
-
-    const conflicts = this.detectConflicts(intent, selected, suppressed);
-    const deterministic = this.buildDeterministicAnswer(intent, selected, suppressed, conflicts);
-
-    return { query, intent, selected, suppressed, conflicts, deterministic };
-  }
-
-  detectConflicts(intent, selected, suppressed) {
-    const conflicts = [];
-
-    if (intent.mode === "editing") {
-      conflicts.push({
-        type: "higher_order_constraint",
-        request: "Rewrite as easier conventional prose",
-        constraint: "Bone is fiction; pressure and breath are poetry",
-        resolution: "Preserve the higher-order constraint and offer a compatible rewrite strategy.",
-      });
-    }
-
-    if (intent.mode === "boat") {
-      const boat = selected.find(({ card }) => card.card_id === "SHIKORI-END-BOAT")?.card;
-      if (boat?.status === "rejected") {
-        conflicts.push({
-          type: "rejected_candidate",
-          request: "Reuse the boat metaphor",
-          constraint: "The boat passage was explicitly rejected and replaced by the veil.",
-          resolution: "Do not restore it automatically; disclose the decision and allow explicit reopening.",
         });
+        break;
       }
+      case "re-adopt": {
+        if (card.status !== "candidate_reopened") {
+          throw new EngineTransitionError(
+            "reopen_required",
+            "A rejected decision must be reopened before it can be re-adopted.",
+          );
+        }
+        const replacementIds = (card.relations || [])
+          .filter((relation) => relation.type === "replaced_by")
+          .flatMap(targetsFor);
+        const currentReplacements = replacementIds
+          .map((replacementId) => this.getCard(replacementId))
+          .filter((replacement) => replacement?.status === "current");
+        if (
+          currentReplacements.length !== 1 ||
+          !isConsistentReplacement(card, currentReplacements[0])
+        ) {
+          throw new EngineTransitionError(
+            "replacement_mismatch",
+            "Re-adoption requires exactly one current replacement with the same entity, decision key, and inverse edge.",
+          );
+        }
+
+        setChange(card, {
+          status: "current",
+          validity: {
+            ...(card.validity || {}),
+            is_current: true,
+            rejected: false,
+            re_adopted: true,
+          },
+        });
+        const replacement = currentReplacements[0];
+        setChange(replacement, {
+          status: "superseded",
+          validity: {
+            ...(replacement.validity || {}),
+            is_current: false,
+          },
+        });
+
+        // A structural card whose active claim explicitly excludes the
+        // re-adopted candidate can no longer remain an active rationale. It is
+        // preserved as superseded history in the same atomic event.
+        const structuralIds = (card.relations || [])
+          .filter((relation) => relation.type === "conflicts_with")
+          .flatMap(targetsFor);
+        for (const structuralId of structuralIds) {
+          const structural = this.getCard(structuralId);
+          if (structural?.status !== "current" || structural.retrieval?.use_policy !== "structural_context") continue;
+          setChange(structural, {
+            status: "superseded",
+            validity: { ...(structural.validity || {}), is_current: false },
+          });
+        }
+        break;
+      }
+      default:
+        throw new EngineTransitionError(
+          "unsupported_operation",
+          `Unsupported correction operation: ${operation}`,
+        );
     }
 
-    if (intent.mode === "price" && suppressed.length) {
-      conflicts.push({
-        type: "version_conflict",
-        request: "Return current prices",
-        constraint: "Both current and superseded values were retrieved.",
-        resolution: "Use explicit supersession relationships rather than search rank or file timestamp.",
-      });
+    const before = {};
+    const after = {};
+    for (const [changedCardId, changedCard] of changes) {
+      before[changedCardId] = mutableSnapshot(this.getCard(changedCardId));
+      after[changedCardId] = mutableSnapshot(changedCard);
     }
 
-    return conflicts;
+    const currentTruthChanged = truthChanged(before, after);
+    const event = {
+      event_id: this.idFactory(),
+      timestamp: this.clock(),
+      actor,
+      operation: normalizedOperation,
+      target_card: cardId,
+      affected_cards: Object.keys(after),
+      before,
+      after,
+      reason: String(reason).trim(),
+      current_truth_changed: currentTruthChanged,
+      current_value_changed: currentTruthChanged,
+    };
+
+    // Durability boundary: if the append fails, runtime state is untouched.
+    this.eventLog.append(event);
+    for (const [changedCardId, snapshot] of Object.entries(after)) {
+      this.runtimeChanges.set(changedCardId, clone(snapshot));
+    }
+
+    return {
+      card: this.getCard(cardId),
+      affected_cards: event.affected_cards.map((changedCardId) => this.getCard(changedCardId)),
+      event: clone(event),
+    };
   }
 
-  buildDeterministicAnswer(intent, selected) {
-    if (intent.mode === "price") {
-      return {
-        answer: "現在の販売価格は、通常版が税込7,500円、作品付き特装版が税込11,000円です。",
-        reference_reason: "新旧の価格記録を照合し、明示的な置換関係で現行カードを選びました。",
-      };
-    }
+  correctionHistory() {
+    return this.eventLog.readAll();
+  }
 
-    if (intent.mode === "editing") {
-      return {
-        answer: "読みやすさは調整できます。ただし、『痼』では以前、説明を増やして一般的な小説文へ均した結果、詩の圧と呼吸が後退しました。今回は心理を説明語へ置き換えず、間・反復・視線・身体の動きを整理する方向で改稿します。",
-        reference_reason: "依頼が過去の平坦化と近いため、作品の最上位原則、派生する実装規則、警告事例を先に適用しました。",
-      };
-    }
+  currentSummary() {
+    const cards = this.getAllCards();
+    const regular = cards.find((card) => card.status === "current" && card.subject.includes("通常版販売価格"));
+    const special = cards.find((card) => card.status === "current" && card.subject.includes("特装版販売価格"));
+    const principle = cards.find((card) => card.status === "current" && card.retrieval?.use_policy === "apply_before_lower_level_cards");
+    const metaphors = cards.filter((card) =>
+      card.status === "current" &&
+      ["decision_history_and_warning", "answer_current_expression"].includes(card.retrieval?.use_policy),
+    );
+    const reopened = cards.filter((card) => card.status === "candidate_reopened");
+    const formatPrice = (priceCard) => priceCard
+      ? `${Number(priceCard.content?.amount_jpy).toLocaleString("ja-JP")}円`
+      : "要確認";
+    const metaphorValue = metaphors.map((metaphor) =>
+      metaphor.content?.proposal ? "舟" : metaphor.content?.expression ? "ヴェール" : metaphor.subject,
+    ).join(" / ") || "要確認";
 
-    if (intent.mode === "boat") {
-      const boat = selected.find(({ card }) => card.card_id === "SHIKORI-END-BOAT")?.card;
-      if (boat?.status === "candidate_reopened") {
-        return {
-          answer: "『舟』は再検討中の候補として開き直されていますが、現行本文はまだ『ヴェール』です。旧棄却理由を保持したまま比較し、再採用を明示的に決めるまでは本文を置き換えません。",
-          reference_reason: "再検討と再採用を別の状態として扱っているためです。",
-        };
-      }
-      return {
-        answer: "『舟』は以前に検討されましたが、段落全体を削除する判断が確定しています。理由は、ヴェールとの意味の重複、終盤の比喩過多、男篇の『盾』との照応低下です。現在の採用表現は『ヴェール』です。旧判断を開き直すことはできますが、自動的には舟へ戻しません。",
-        reference_reason: "入力が棄却済み候補と一致したため、候補文だけでなく棄却状態、理由、置換先を同時に参照しました。",
-      };
-    }
-
-    const current = selected.filter(({ card }) => card.status === "current");
-    return {
-      answer: current.length
-        ? `現行として参照できる記憶が${current.length}件見つかりました。`
-        : "関連する記憶は見つかりましたが、現行情報として自動適用できるカードはありません。",
-      reference_reason: "入力語、適用範囲、状態、優先度を照合しました。",
-    };
+    return [
+      { label: "通常版価格", value: formatPrice(regular), status: regular?.status || "unresolved", card_ids: regular ? [regular.card_id] : [] },
+      { label: "特装版価格", value: formatPrice(special), status: special?.status || "unresolved", card_ids: special ? [special.card_id] : [] },
+      { label: "『痼』上位原則", value: principle?.content?.statement || "要確認", status: principle?.status || "unresolved", card_ids: principle ? [principle.card_id] : [] },
+      { label: "女篇末尾の現行比喩", value: metaphorValue, status: metaphors.length === 1 ? "current" : "unresolved", card_ids: metaphors.map((card) => card.card_id) },
+      { label: "再検討中", value: reopened.length ? reopened.map((card) => card.subject).join(" / ") : "なし", status: reopened.length ? "candidate_reopened" : "none", card_ids: reopened.map((card) => card.card_id) },
+    ];
   }
 
   publicState() {
     return {
-      cards: this.getAllCards(),
-      audit: clone(this.auditLog),
+      cards: this.getAllCards().map((card) => ({ ...card, allowed_operations: allowedOperations(card) })),
+      audit: clone(this.correctionHistory()),
+      current_summary: this.currentSummary(),
       model_default: process.env.OPENAI_MODEL || "gpt-5.6-terra",
     };
   }

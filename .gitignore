@@ -3,3 +3,8 @@ node_modules/
 .DS_Store
 *.log
 coverage/
+data/runtime/*.jsonl
+.npm-cache/
+.env
+.env.*
+!.env.example
